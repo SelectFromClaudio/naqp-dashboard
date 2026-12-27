@@ -1,0 +1,51 @@
+name: Aggiorna i dati
+
+on:
+  schedule:
+    # Sabato, dopo la query pianificata che ricrea la tabella (03:00 UTC)
+    - cron: '37 4 * * 6'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  id-token: write
+  pages: write
+
+concurrency: aggiorna-dati
+
+jobs:
+  aggiorna:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: google-github-actions/auth@v3
+        with:
+          workload_identity_provider: projects/63119058876/locations/global/workloadIdentityPools/github/providers/naqp-dashboard
+          service_account: naqp-dashboard-reader@naqp-pipeline-482118.iam.gserviceaccount.com
+
+      - name: Genera i dati
+        # "bash" attiva pipefail: senza, tee nasconderebbe gli errori
+        shell: bash
+        run: |
+          pip install --quiet -r strumenti/requirements.txt
+          python -m unittest discover -s tests -t .
+          python strumenti/genera_dati_sito.py | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Pubblica
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git add data/episodi.json
+          if git diff --cached --quiet; then
+            echo "Dati già aggiornati"
+            exit 0
+          fi
+          git -c user.name='github-actions[bot]' \
+              -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
+              commit -m "Aggiorna i dati"
+          git push
+          # I push fatti con il token del workflow non avviano da soli Pages
+          gh api -X POST "repos/$GITHUB_REPOSITORY/pages/builds"
