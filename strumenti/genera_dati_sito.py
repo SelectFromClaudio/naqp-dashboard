@@ -1,10 +1,9 @@
 #!/usr/bin/env python3
 """
-Converte l'export di dwa_episodi_all nel file letto dal sito.
+Genera data/episodi.json dalla tabella dwa_episodi_all.
 
-  python3 strumenti/genera_dati_sito.py dwa.json
-
-L'export e l'esecuzione settimanale sono in .github/workflows/aggiorna-dati.yml.
+  python strumenti/genera_dati_sito.py            # legge da BigQuery
+  python strumenti/genera_dati_sito.py dwa.json   # legge un export JSON
 
 La tabella ha una riga per episodio ed evento; il sito vuole un oggetto per
 episodio con la lista dei suoi eventi. Eventuali righe doppie vengono unite.
@@ -18,6 +17,7 @@ from pathlib import Path
 
 RADICE = Path(__file__).resolve().parent.parent
 USCITA = RADICE / 'data' / 'episodi.json'
+TABELLA = 'naqp-pipeline-482118.naqp_data.dwa_episodi_all'
 COORDINATE = Path(__file__).resolve().parent / 'coordinate.json'
 # Luoghi errati nella tabella, corretti per singolo episodio (id Spotify)
 CORREZIONI = Path(__file__).resolve().parent / 'correzioni_luoghi.json'
@@ -70,7 +70,7 @@ def converti(righe, coordinate, oggi, correzioni=None):
                 'stagione': intero(riga.get('stagione')),
                 'numero': intero(riga.get('numero_episodio')),
                 'titolo': titolo_breve(riga['titolo']),
-                'data': riga['data_pubblicazione'],
+                'data': str(riga['data_pubblicazione']),
                 'minuti': intero(riga.get('durata_minuti')) or 0,
                 'categoria': testo(riga.get('categoria_episodio')),
                 'luogo': correzioni.get(id_) or trova_luogo(riga, coordinate, mancanti),
@@ -95,35 +95,50 @@ def converti(righe, coordinate, oggi, correzioni=None):
     return dati, sorted(mancanti)
 
 
+def leggi_bigquery():
+    from google.cloud import bigquery  # serve solo per questa lettura
+
+    client = bigquery.Client(project=TABELLA.split('.')[0])
+    return [dict(riga) for riga in client.query(f'SELECT * FROM `{TABELLA}`').result()]
+
+
+def controlla(nuovi, attuali):
+    """Ferma l'aggiornamento se i dati sembrano incompleti"""
+    if not nuovi:
+        raise SystemExit("Nessun episodio ricevuto: il sito non viene modificato")
+    if nuovi < attuali * 0.9:
+        raise SystemExit(
+            f"Episodi scesi da {attuali} a {nuovi}: il sito non viene modificato")
+
+
 def main():
     parser = argparse.ArgumentParser(description='Genera i dati del sito')
-    parser.add_argument('export', help="JSON prodotto da 'bq query --format=json'")
+    parser.add_argument('export', nargs='?', help='export JSON; se manca, legge da BigQuery')
     args = parser.parse_args()
 
-    righe = json.loads(Path(args.export).read_text(encoding='utf-8'))
-    if not righe:
-        raise SystemExit("Export vuoto: il file del sito non viene modificato")
+    if args.export:
+        righe = json.loads(Path(args.export).read_text(encoding='utf-8'))
+    else:
+        righe = leggi_bigquery()
     coordinate = json.loads(COORDINATE.read_text(encoding='utf-8'))
     correzioni = json.loads(CORREZIONI.read_text(encoding='utf-8'))
 
     dati, mancanti = converti(
         righe, coordinate, date.today().isoformat(), correzioni)
-
-    # Un export parziale non deve svuotare il sito
-    prima = len(json.loads(USCITA.read_text(encoding='utf-8'))['episodi'])
-    if len(dati['episodi']) < prima * 0.95:
-        raise SystemExit(
-            f"Solo {len(dati['episodi'])} episodi, prima erano {prima}: "
-            "il file del sito non viene modificato")
+    attuali = json.loads(USCITA.read_text(encoding='utf-8'))['episodi']
+    controlla(len(dati['episodi']), len(attuali))
 
     USCITA.write_text(
         json.dumps(dati, ensure_ascii=False, separators=(',', ':')), encoding='utf-8')
 
-    print(f"✓ {len(dati['episodi'])} episodi, {len(dati['eventi'])} eventi → {USCITA}")
+    da_compilare = sum(1 for e in dati['episodi'] if not e['categoria'])
+    print(f"{len(dati['episodi'])} episodi, {len(dati['eventi'])} eventi, "
+          f"{da_compilare} episodi da compilare.")
     if mancanti:
-        print(f"⚠️  {len(mancanti)} luoghi senza coordinate (non compaiono sulla mappa):")
+        print(f"\n{len(mancanti)} luoghi senza coordinate, assenti dalla mappa. "
+              "Vanno aggiunti a strumenti/coordinate.json:\n")
         for nome in mancanti:
-            print(f"   - {nome}")
+            print(f'- {nome}')
 
 
 if __name__ == '__main__':

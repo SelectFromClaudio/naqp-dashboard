@@ -1,8 +1,9 @@
 """Test della conversione dei dati per il sito"""
 
 import unittest
+from datetime import date
 
-from strumenti.genera_dati_sito import converti, titolo_breve
+from strumenti.genera_dati_sito import controlla, converti, titolo_breve
 
 
 def riga(**campi):
@@ -50,6 +51,19 @@ class ConvertiTest(unittest.TestCase):
         dati, mancanti = converti([riga()], {}, '2026-01-02', {'a': giusto})
         self.assertEqual(dati['episodi'][0]['luogo'], giusto)
         self.assertEqual(mancanti, [])
+
+    def test_tipi_restituiti_da_bigquery(self):
+        dati, _ = converti([riga(
+            stagione=1, numero_episodio=2, durata_minuti=60,
+            data_pubblicazione=date(2026, 1, 1))], {}, '2026-01-02')
+        ep = dati['episodi'][0]
+        self.assertEqual((ep['stagione'], ep['minuti'], ep['data']), (1, 60, '2026-01-01'))
+
+    def test_dati_incompleti_rifiutati(self):
+        for nuovi in (0, 100):
+            with self.assertRaises(SystemExit):
+                controlla(nuovi, 314)
+        controlla(315, 314)
 
     def test_titolo_senza_sigla_e_suffisso(self):
         self.assertEqual(titolo_breve('S12 E07 Il Caso X'), 'Il Caso X')
