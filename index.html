@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Non Aprite Quella Dashboard</title>
+<meta name="description" content="Archivio fan-made degli episodi di Non Aprite Quella Podcast: eventi, luoghi e numeri.">
+<meta name="theme-color" content="#171310">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%23d94a36'/%3E%3Cpath d='M10 5h12v22H10z' fill='%23171310'/%3E%3Ccircle cx='19' cy='17' r='1.6' fill='%23efe6d6'/%3E%3C/svg%3E">
+<link rel="preload" href="fonts/big-shoulders-900.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<p id="demo" class="demo" hidden><strong>Dati dimostrativi.</strong> Episodi, luoghi e conteggi sono inventati, in attesa dell'export reale.</p>
+
+<header class="testata">
+  <h1>Non aprite quella <span>dashboard</span></h1>
+  <p>Chi, dove e soprattutto <em>cosa</em> succede in ogni episodio di Non Aprite Quella Podcast.</p>
+  <nav class="link" aria-label="Il podcast ufficiale">
+    <a href="https://open.spotify.com/show/2wpbJ0TmiPerI4xDaV4L9m" target="_blank" rel="noopener">Ascolta su Spotify</a>
+    <a href="https://www.patreon.com/cw/NAQP" target="_blank" rel="noopener">Patreon</a>
+    <a href="https://nonapritequellapodcast.com" target="_blank" rel="noopener">Sito ufficiale</a>
+  </nav>
+</header>
+
+<form id="filtri" class="filtri" role="search" aria-label="Filtra gli episodi">
+  <input id="f-testo" type="search" placeholder="Cerca un titolo o un luogo" aria-label="Cerca un titolo o un luogo" autocomplete="off">
+  <select id="f-evento" aria-label="Aggiungi un evento"></select>
+  <select id="f-tipo" aria-label="Free o Patreon">
+    <option value="">Free e Patreon</option>
+    <option value="Free">Solo Free</option>
+    <option value="Exclusive">Solo Patreon</option>
+  </select>
+  <select id="f-stagione" aria-label="Stagione"></select>
+  <select id="f-categoria" aria-label="Categoria"></select>
+</form>
+
+<main>
+  <section class="esito" aria-live="polite">
+    <h2 id="frase"></h2>
+    <div id="chips" class="chips"></div>
+    <dl id="numeri" class="numeri"></dl>
+  </section>
+
+  <div class="coppia">
+    <section>
+      <h2>Cosa succede</h2>
+      <p class="nota">In quanti episodi compare ogni evento. Toccane uno per filtrare.</p>
+      <ol id="eventi" class="eventi"></ol>
+      <button id="eventi-tutti" class="testo" type="button"></button>
+    </section>
+
+    <section>
+      <h2>Dove succede</h2>
+      <p id="mappa-nota" class="nota"></p>
+      <div class="viste" id="viste" role="group" aria-label="Area della mappa"></div>
+      <div class="mappa"><svg id="mappa" role="img" aria-label="Mappa degli episodi per luogo"></svg></div>
+      <details><summary>Elenco dei luoghi</summary><ol id="luoghi" class="luoghi"></ol></details>
+    </section>
+  </div>
+
+  <div class="coppia pari">
+    <section>
+      <h2>Episodi per anno</h2>
+      <div id="legenda" class="legenda"></div>
+      <div id="anni" class="righe"></div>
+    </section>
+    <section>
+      <h2>Eventi per episodio</h2>
+      <p class="nota">Media annuale, solo sugli episodi già compilati.</p>
+      <div id="medie" class="medie"></div>
+    </section>
+  </div>
+  <details class="tabella"><summary>Vedi i dati per anno in tabella</summary><div id="tabella"></div></details>
+
+  <section>
+    <h2>Gli episodi</h2>
+    <div id="episodi" class="episodi"></div>
+    <button id="altri" class="pieno" type="button"></button>
+  </section>
+</main>
+
+<footer>
+  <p>Contenuto fan-made, indipendente e non affiliato al podcast. Tutti i diritti sul marchio “Non Aprite Quella Podcast” appartengono ai legittimi proprietari. Dati ottenuti via Spotify o auto-prodotti: possono contenere imprecisioni.</p>
+  <p>Dati aggiornati al <span id="aggiornato"></span>. Mappa: Natural Earth.</p>
+</footer>
+
+<div id="tip" class="tip" role="tooltip" hidden></div>
+<script src="app.js"></script>
+</body>
+</html>
