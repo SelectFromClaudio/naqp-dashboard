@@ -1,0 +1,59 @@
+name: Aggiorna i dati
+
+on:
+  schedule:
+    # Sabato alle 7:17 UTC, dopo la sincronizzazione e la query pianificata
+    - cron: '17 7 * * 6'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  id-token: write
+  pages: write
+
+concurrency: aggiorna-dati
+
+jobs:
+  aggiorna:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      GCP_PROJECT: ${{ vars.GCP_PROJECT }}
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: google-github-actions/auth@v3
+        with:
+          workload_identity_provider: ${{ vars.GCP_WIF_PROVIDER }}
+          service_account: naqp-site-reader@${{ vars.GCP_PROJECT }}.iam.gserviceaccount.com
+
+      - uses: google-github-actions/setup-gcloud@v3
+
+      - name: Esporta da BigQuery
+        run: |
+          bq query --project_id="$GCP_PROJECT" --quiet --headless \
+            --use_legacy_sql=false --format=json --max_rows=100000 \
+            "SELECT * FROM \`$GCP_PROJECT.naqp_data.dwa_episodi_all\`" > dwa.json
+
+      - name: Genera i dati del sito
+        run: |
+          set -o pipefail
+          python3 -m unittest discover -s tests -t .
+          python3 strumenti/genera_dati_sito.py dwa.json | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Pubblica
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git add data/episodi.json
+          if git diff --cached --quiet; then
+            echo "Nessuna modifica"
+            exit 0
+          fi
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m 'Aggiorna i dati'
+          git push
+          # I push fatti con il token di Actions non avviano da soli Pages
+          gh api -X POST "repos/$GITHUB_REPOSITORY/pages/builds"

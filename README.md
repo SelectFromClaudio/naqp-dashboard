@@ -10,7 +10,17 @@ Pagina statica, senza build né dipendenze esterne. Anteprima locale:
 python3 -m http.server 8000
 ```
 
-Il sito legge `data/episodi.json`, generato da una pipeline separata.
+## Dati
+
+Il sito legge `data/episodi.json`. Ogni sabato il workflow **Aggiorna i dati** lo rigenera da BigQuery; si può anche avviare a mano dalla scheda Actions.
+
+- `strumenti/genera_dati_sito.py` converte l'export in un oggetto per episodio.
+- `strumenti/coordinate.json` associa il luogo scritto in tabella (`citta, stato_regione, paese`) al nome da mostrare e alla posizione. Il riepilogo del workflow elenca i luoghi mancanti.
+- `strumenti/correzioni_luoghi.json` corregge il luogo di singoli episodi (id Spotify).
+
+L'accesso a Google Cloud è in sola lettura e senza chiavi (Workload Identity Federation). Richiede due variabili di Actions: `GCP_PROJECT` e `GCP_WIF_PROVIDER`.
+
+Test: `python3 -m unittest discover -s tests -t .`
 
 ## Note
 
